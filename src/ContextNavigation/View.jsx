@@ -20,11 +20,16 @@ const EMPTY = [];
  */
 export function useChildren(location) {
   const dispatch = useDispatch();
+  // Several blocks can point to the same folder (and the theme auto-inserts
+  // one); never re-request what is already in the store.
+  const loaded = useSelector(
+    (state) => state.content?.subrequests?.[location]?.loaded,
+  );
   React.useEffect(() => {
-    if (!location) return;
+    if (!location || loaded) return;
     const action = getContent(location, null, location);
     dispatch(action);
-  }, [location, dispatch]);
+  }, [location, loaded, dispatch]);
 
   const items = useSelector(
     (state) => state.content?.subrequests?.[location]?.data?.items || EMPTY,
@@ -48,10 +53,14 @@ export function useDescendants(location, depth = 0) {
     [location, depth],
   );
 
+  const loaded = useSelector(
+    (state) => state.search?.subrequests?.[subrequest]?.loaded,
+  );
+
   React.useEffect(() => {
     // `depth` 0 is the classic behaviour, the children of `root_path` are
     // already fetched with `useChildren`.
-    if (!location || location === '/' || depth <= 0) return;
+    if (!location || location === '/' || depth <= 0 || loaded) return;
     dispatch(
       searchContent(
         location,
@@ -67,7 +76,7 @@ export function useDescendants(location, depth = 0) {
         subrequest,
       ),
     );
-  }, [location, depth, subrequest, dispatch]);
+  }, [location, depth, subrequest, loaded, dispatch]);
 
   const items = useSelector(
     (state) => state.search?.subrequests?.[subrequest]?.items || EMPTY,

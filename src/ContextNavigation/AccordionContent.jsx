@@ -4,25 +4,19 @@ import { Link } from 'react-router-dom';
 import { compose } from 'redux';
 import { flattenToAppURL, getBaseUrl } from '@plone/volto/helpers/Url/Url';
 import { normalizePath } from './helpers';
-import { useChildren } from './View';
 
+/**
+ * Render the children of a navigation entry. The children are passed in by the
+ * `Accordion`, which fetches them together with the whole subtree in a single
+ * `@search` request, so this component stays presentational.
+ */
 const AccordionContent = (props) => {
   const {
-    main,
     curent_location,
+    items = [],
     data: { types = [] },
   } = props;
-  const location = main.url;
 
-  // React.useEffect(() => {
-  //   const action = getContent(location, null, location);
-  //   dispatch(action);
-  // }, [location, dispatch]);
-
-  // items = useSelector(
-  //   (state) => state.content?.subrequests?.[location]?.data?.items || [],
-  // );
-  const items = useChildren(location);
   const filteredItems = items.filter((item) =>
     types.length ? types.includes(item['@type']) : item,
   );

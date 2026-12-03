@@ -3,7 +3,9 @@ import config from '@plone/volto/registry';
 import {
   DEFAULT_DEPTH,
   flattenDescendants,
+  getChildren,
   getDepth,
+  groupItemsByParent,
   normalizePath,
 } from './helpers';
 
@@ -37,6 +39,63 @@ describe('getDepth', () => {
     expect(getDepth({ depth: null })).toBe(0);
     expect(getDepth({ depth: 'abc' })).toBe(0);
     expect(getDepth({ depth: -3 })).toBe(0);
+  });
+});
+
+describe('groupItemsByParent', () => {
+  const items = [
+    {
+      id: 'dogs',
+      title: 'Dogs',
+      '@id': '/root/mammals/dogs',
+      getObjPositionInParent: 1,
+    },
+    {
+      id: 'birds',
+      title: 'Birds',
+      '@id': '/root/birds',
+      getObjPositionInParent: 2,
+    },
+    {
+      id: 'mammals',
+      title: 'Mammals',
+      '@id': '/root/mammals',
+      getObjPositionInParent: 1,
+    },
+    {
+      id: 'cats',
+      title: 'Cats',
+      '@id': '/root/mammals/cats',
+      getObjPositionInParent: 2,
+    },
+    { id: 'root', title: 'Root', '@id': '/root' },
+    { id: 'other', title: 'Other', '@id': '/other/page' },
+  ];
+
+  it('groups the descendants by their parent path, in folder order', () => {
+    const byParent = groupItemsByParent(items, '/root');
+
+    expect(byParent.get('/root').map((item) => item.id)).toEqual([
+      'mammals',
+      'birds',
+    ]);
+    expect(
+      getChildren(byParent, '/root/mammals').map((item) => item.id),
+    ).toEqual(['dogs', 'cats']);
+  });
+
+  it('drops the root path and anything outside of it', () => {
+    const byParent = groupItemsByParent(items, '/root');
+
+    expect(getChildren(byParent, '/other')).toEqual([]);
+    expect(byParent.get('/')).toBeUndefined();
+  });
+
+  it('returns no children for an unknown path', () => {
+    expect(getChildren(groupItemsByParent(items, '/root'), '/nope')).toEqual(
+      [],
+    );
+    expect(getChildren(undefined, '/root')).toEqual([]);
   });
 });
 

@@ -1,57 +1,32 @@
 import React from 'react';
 import { Accordion as SemanticAccordion, Icon } from 'semantic-ui-react';
-import { shallowEqual } from 'react-redux';
 
 import AccordionContent from './AccordionContent';
 import { useHistory } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { getContent } from '@plone/volto/actions/content/content';
-import { flattenToAppURL } from '@plone/volto/helpers/Url/Url';
-import { getDepth, getItemUrl } from './helpers';
-
-const useChildrenForItems = (items) => {
-  const dispatch = useDispatch();
-  const itemUrls = React.useMemo(() => {
-    return items
-      .map((item) => {
-        if (item.url) {
-          return item.url;
-        }
-        if (item['@id']) {
-          return flattenToAppURL(item['@id']);
-        }
-        return null;
-      })
-      .filter(Boolean);
-  }, [items]);
-
-  React.useEffect(() => {
-    itemUrls.forEach((url) => {
-      const action = getContent(url, null, url);
-      dispatch(action);
-    });
-  }, [itemUrls, dispatch]);
-
-  const childrenMap = useSelector((state) => {
-    const subrequests = state.content.subrequests || {};
-    const map = {};
-    itemUrls.forEach((url) => {
-      map[url] = subrequests[url]?.data?.items || [];
-    });
-    return map;
-  }, shallowEqual);
-
-  return childrenMap;
-};
+import {
+  getDepth,
+  getItemUrl,
+  groupItemsByParent,
+  getChildren,
+} from './helpers';
+import { useDescendants } from './View';
 
 const Accordion = (props) => {
   const { items = [], curent_location, activeMenu, data = {} } = props;
   const [currentIndex, setIndex] = React.useState(activeMenu ?? -1);
   const history = useHistory();
+  const { types = [] } = data;
   // With a depth greater than 0 all levels are already part of `items` and are
-  // rendered as a flat list, so no extra children are fetched per item.
+  // rendered as a flat list, so no children are needed.
   const isFlat = getDepth(data) > 0;
-  const childrenMap = useChildrenForItems(isFlat ? [] : items);
+
+  // One `@search` for the whole subtree replaces the previous one request per
+  // item (`getContent` per top level entry, plus one per child).
+  const subtree = useDescendants(isFlat ? null : data?.root_path, 1);
+  const childrenByParent = React.useMemo(
+    () => (isFlat ? new Map() : groupItemsByParent(subtree, data?.root_path)),
+    [isFlat, subtree, data?.root_path],
+  );
 
   React.useEffect(() => {
     setIndex(activeMenu ?? -1);
@@ -77,9 +52,8 @@ const Accordion = (props) => {
       {items.map((item, index) => {
         const { id } = item;
         const itemUrl = getItemUrl(item);
-        const childItems = childrenMap[itemUrl];
-        const { types = [] } = data;
-        const filteredChildren = childItems?.filter((child) =>
+        const childItems = getChildren(childrenByParent, itemUrl);
+        const filteredChildren = childItems.filter((child) =>
           types.length ? types.includes(child['@type']) : child,
         );
         const hasChildren = filteredChildren?.length > 0;
@@ -138,6 +112,7 @@ const Accordion = (props) => {
                     href: item['@id'],
                     url: itemUrl,
                   }}
+                  items={filteredChildren}
                   data={data}
                 />
               </SemanticAccordion.Content>

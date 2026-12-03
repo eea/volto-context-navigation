@@ -43,15 +43,15 @@ export const getItemUrl = (item) =>
   flattenToAppURL(item?.url || item?.['@id'] || '');
 
 /**
- * Flatten the results of an `@search?path=...&path.depth=N` request into a
- * depth-first ordered list, so a parent is always immediately followed by its
- * children. Siblings keep the order they have in the folder.
- * @function flattenDescendants
+ * Group the results of an `@search?path=...&path.depth=N` request by their
+ * parent path, so the children of a folder can be looked up in O(1) without
+ * an extra request per folder. Siblings keep the order they have in the folder.
+ * @function groupItemsByParent
  * @param {Array} items Flat search results.
  * @param {string} rootPath Path every item has to be below.
- * @returns {Array} Flat, depth-first ordered items.
+ * @returns {Map<string, Array>} Normalized parent path -> ordered children.
  */
-export const flattenDescendants = (items = [], rootPath = '/') => {
+export const groupItemsByParent = (items = [], rootPath = '/') => {
   const root = normalizePath(rootPath);
   const byParent = new Map();
 
@@ -75,6 +75,33 @@ export const flattenDescendants = (items = [], rootPath = '/') => {
       return (a.title || '').localeCompare(b.title || '');
     });
   });
+
+  return byParent;
+};
+
+/**
+ * Read the ordered children of a path out of a map built by
+ * `groupItemsByParent`.
+ * @function getChildren
+ * @param {Map<string, Array>} byParent Map built by `groupItemsByParent`.
+ * @param {string} path Path of the parent folder.
+ * @returns {Array} Ordered children, empty when there are none.
+ */
+export const getChildren = (byParent, path) =>
+  byParent?.get(normalizePath(path)) || [];
+
+/**
+ * Flatten the results of an `@search?path=...&path.depth=N` request into a
+ * depth-first ordered list, so a parent is always immediately followed by its
+ * children. Siblings keep the order they have in the folder.
+ * @function flattenDescendants
+ * @param {Array} items Flat search results.
+ * @param {string} rootPath Path every item has to be below.
+ * @returns {Array} Flat, depth-first ordered items.
+ */
+export const flattenDescendants = (items = [], rootPath = '/') => {
+  const root = normalizePath(rootPath);
+  const byParent = groupItemsByParent(items, rootPath);
 
   const flat = [];
   const seen = new Set();

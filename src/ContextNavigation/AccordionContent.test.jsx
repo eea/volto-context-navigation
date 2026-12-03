@@ -16,23 +16,20 @@ config.set('settings', {
 
 const mockStore = configureStore();
 
-jest.mock('./View', () => ({
-  useChildren: jest.fn(() => [
-    {
-      id: 'item-1',
-      title: 'Item 1',
-      '@id': '/item-1',
-      '@type': 'Folder',
-    },
-  ]),
-}));
-
 describe('AccordionContent', () => {
   it('should render the component', () => {
     const props = {
       main: {
         url: '/test-location',
       },
+      items: [
+        {
+          id: 'item-1',
+          title: 'Item 1',
+          '@id': '/item-1',
+          '@type': 'Folder',
+        },
+      ],
       curent_location: {
         pathname: '/item-1',
       },
@@ -60,5 +57,21 @@ describe('AccordionContent', () => {
       </Provider>,
     );
     expect(container.querySelector('.dataset-content')).toBeInTheDocument();
+  });
+
+  it('should render nothing when there are no children left', () => {
+    const store = mockStore({
+      userSession: { token: '1234' },
+      intl: { locale: 'en', messages: {} },
+    });
+
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <AccordionContent items={[]} data={{}} curent_location={{}} />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(container.querySelector('.dataset-content')).toBeNull();
   });
 });
