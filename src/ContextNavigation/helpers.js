@@ -1,4 +1,5 @@
 import { getBaseUrl, flattenToAppURL } from '@plone/volto/helpers/Url/Url';
+import config from '@plone/volto/registry';
 
 /**
  * Default number of extra levels fetched below `root_path`. `0` keeps the
@@ -8,6 +9,45 @@ import { getBaseUrl, flattenToAppURL } from '@plone/volto/helpers/Url/Url';
 export const DEFAULT_DEPTH = 0;
 
 /**
+ * Remove the API/public URLs from an absolute `@id` so it can be compared with
+ * an app relative path.
+ * @function stripApiUrl
+ * @param {string} path Path or absolute URL.
+ * @returns {string} App relative path.
+ */
+export const stripApiUrl = (path = '') => {
+  const { internalApiPath, apiPath, publicURL } = config?.settings || {};
+  return [internalApiPath, apiPath, publicURL]
+    .filter(Boolean)
+    .reduce(
+      (acc, prefix) =>
+        acc.startsWith(prefix) ? acc.slice(prefix.length) || '/' : acc,
+      path,
+    );
+};
+
+/**
+ * Remove the site prefix (the Plone site served under a subpath, eg `/marine`)
+ * from a path. `root_path` coming from the block data is stored relative to the
+ * site root, while the items fetched from the API are flattened with
+ * `flattenToAppURL`, which prepends `settings.prefixPath`. Without stripping it
+ * here the two can never be matched and the navigation renders empty.
+ * @function stripAppPrefix
+ * @param {string} path Path to strip the prefix from.
+ * @returns {string} Path without the site prefix.
+ */
+export const stripAppPrefix = (path = '') => {
+  const { prefixPath } = config?.settings || {};
+  const stripped = stripApiUrl(path);
+  if (!prefixPath || !stripped) return stripped;
+  if (stripped === prefixPath) return '/';
+  if (stripped.startsWith(`${prefixPath}/`)) {
+    return stripped.slice(prefixPath.length) || '/';
+  }
+  return stripped;
+};
+
+/**
  * Normalize a path so it can be compared with another one: strip the API/portal
  * prefix, collapse duplicate slashes and drop the trailing slash.
  * @function normalizePath
@@ -15,7 +55,7 @@ export const DEFAULT_DEPTH = 0;
  * @returns {string} Normalized, always leading-slash path.
  */
 export const normalizePath = (path = '') => {
-  const normalized = getBaseUrl(path) || '/';
+  const normalized = stripAppPrefix(getBaseUrl(path) || '/');
   const squashed = normalized.replace(/\/{2,}/g, '/');
   const withLeadingSlash = `/${squashed.replace(/^\/+/, '')}`;
   return withLeadingSlash === '/' ? '/' : withLeadingSlash.replace(/\/+$/, '');

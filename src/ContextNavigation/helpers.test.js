@@ -7,6 +7,7 @@ import {
   getDepth,
   groupItemsByParent,
   normalizePath,
+  stripAppPrefix,
 } from './helpers';
 
 // The Volto registry is normally populated by the project test setup; make the
@@ -20,6 +21,62 @@ describe('normalizePath', () => {
   it('collapses duplicate and trailing slashes', () => {
     expect(normalizePath('/en//foo/')).toBe('/en/foo');
     expect(normalizePath('/')).toBe('/');
+  });
+});
+
+describe('site served under a subpath (prefixPath)', () => {
+  const previous = config.settings;
+
+  beforeEach(() => {
+    config.set('settings', {
+      ...previous,
+      prefixPath: '/marine',
+      apiPath: 'https://demo-wise.02pre.eea.europa.eu/marine',
+      publicURL: 'https://demo-wise.02pre.eea.europa.eu/marine',
+    });
+  });
+
+  afterEach(() => {
+    config.set('settings', previous);
+  });
+
+  it('strips the prefix of a flattened item url', () => {
+    expect(normalizePath('/marine/europe-seas/state/')).toBe(
+      '/europe-seas/state',
+    );
+  });
+
+  it('keeps a root_path that has no prefix untouched', () => {
+    expect(normalizePath('/europe-seas/state')).toBe('/europe-seas/state');
+  });
+
+  it('strips the prefix only once', () => {
+    expect(stripAppPrefix('/marine/marine')).toBe('/marine');
+    expect(normalizePath('/marine/marine/foo')).toBe('/marine/foo');
+  });
+
+  it('strips absolute API urls', () => {
+    expect(
+      normalizePath(
+        'https://demo-wise.02pre.eea.europa.eu/marine/europe-seas/state',
+      ),
+    ).toBe('/europe-seas/state');
+  });
+
+  it('matches the children of a root_path with prefixed item ids', () => {
+    const items = [
+      {
+        '@id': 'https://demo-wise.02pre.eea.europa.eu/marine/root',
+        title: 'Root',
+      },
+      {
+        '@id': 'https://demo-wise.02pre.eea.europa.eu/marine/root/child',
+        title: 'Child',
+        getObjPositionInParent: 1,
+      },
+    ];
+    const byParent = groupItemsByParent(items, '/root');
+    expect(getChildren(byParent, '/root')).toHaveLength(1);
   });
 });
 
