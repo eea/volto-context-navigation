@@ -200,9 +200,7 @@ describe('ContextNavigation View depth', () => {
       expect(container.querySelectorAll('.ri-arrow-down-s-line')).toHaveLength(
         0,
       );
-      expect(container.querySelectorAll('.ri-arrow-up-s-line')).toHaveLength(
-        0,
-      );
+      expect(container.querySelectorAll('.ri-arrow-up-s-line')).toHaveLength(0);
     } finally {
       config.set('settings', previousSettings);
       getBaseUrl.cache?.clear?.();
