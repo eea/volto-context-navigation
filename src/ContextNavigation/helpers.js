@@ -55,7 +55,9 @@ export const stripAppPrefix = (path = '') => {
  * @returns {string} Normalized, always leading-slash path.
  */
 export const normalizePath = (path = '') => {
-  const normalized = stripAppPrefix(getBaseUrl(path) || '/');
+  // Volto's getBaseUrl expects a string; null values can come from incomplete
+  // block data or API items and otherwise reach its internal `.replace()`.
+  const normalized = stripAppPrefix(getBaseUrl(path || '/') || '/');
   const squashed = normalized.replace(/\/{2,}/g, '/');
   const withLeadingSlash = `/${squashed.replace(/^\/+/, '')}`;
   return withLeadingSlash === '/' ? '/' : withLeadingSlash.replace(/\/+$/, '');

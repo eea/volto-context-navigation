@@ -5,6 +5,7 @@ import '@testing-library/jest-dom';
 import { Provider } from 'react-intl-redux';
 import configureStore from 'redux-mock-store';
 import config from '@plone/volto/registry';
+import { getBaseUrl } from '@plone/volto/helpers/Url/Url';
 
 import View from './View';
 import variations from './variations';
@@ -185,9 +186,24 @@ describe('ContextNavigation View depth', () => {
   });
 
   it('does not expand items in the Accordion variation when depth is used', () => {
-    const { container } = renderDepthView(1, 'accordion');
+    const previousSettings = config.settings;
+    config.set('settings', {
+      ...previousSettings,
+      nonContentRoutes: ['/login'],
+    });
 
-    expect(container.querySelectorAll('.ri-arrow-down-s-line')).toHaveLength(0);
-    expect(container.querySelectorAll('.ri-arrow-up-s-line')).toHaveLength(0);
+    try {
+      // Ensure the view exercises URL normalization with the active settings.
+      getBaseUrl.cache?.clear?.();
+      const { container } = renderDepthView(1, 'accordion');
+
+      expect(container.querySelectorAll('.ri-arrow-down-s-line')).toHaveLength(
+        0,
+      );
+      expect(container.querySelectorAll('.ri-arrow-up-s-line')).toHaveLength(0);
+    } finally {
+      config.set('settings', previousSettings);
+      getBaseUrl.cache?.clear?.();
+    }
   });
 });
