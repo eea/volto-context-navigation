@@ -5,9 +5,11 @@ import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Provider } from 'react-intl-redux';
 import config from '@plone/volto/registry';
+import { getBaseUrl } from '@plone/volto/helpers/Url/Url';
 import { GET_CONTENT } from '@plone/volto/constants/ActionTypes';
 
 import Accordion from './Accordion';
+import { normalizePath } from './helpers';
 
 // The Volto registry is normally populated by the project test setup; make the
 // suite self-contained so `getBaseUrl` has the settings it needs.
@@ -129,5 +131,30 @@ describe('RASTAccordion', () => {
     renderAccordion(store, { depth: 1 });
 
     expect(store.getActions()).toHaveLength(0);
+  });
+
+  it('handles a null root path without throwing', () => {
+    const store = mockStore({
+      userSession: { token: '1234' },
+      intl: { locale: 'en', messages: {} },
+      content: { subrequests: {} },
+      search: { subrequests: {} },
+    });
+    const previousSettings = config.settings;
+    config.set('settings', {
+      ...previousSettings,
+      nonContentRoutes: ['/login'],
+    });
+    try {
+      // getBaseUrl is memoized, so ensure this test exercises the current
+      // registry settings rather than a prior lookup for null.
+      getBaseUrl.cache?.clear?.();
+
+      expect(() => normalizePath(null)).not.toThrow();
+      expect(() => renderAccordion(store, { root_path: null })).not.toThrow();
+    } finally {
+      config.set('settings', previousSettings);
+      getBaseUrl.cache?.clear?.();
+    }
   });
 });
